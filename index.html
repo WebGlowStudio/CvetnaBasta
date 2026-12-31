@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="sr-Latn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cvetna bašta</title>
+<meta name="claude:search" content="A relaxing flower merge game in Serbian, similar to Suika or the watermelon game. The player drops smiling flowers into a wooden planter; two of the same kind join into a bigger flower and earn euros, up to a giant sunflower. Shows short affirmations about money and work. Sunset garden look with pink sky and green hills.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:#ffb7a8;color:#4a1236;font:500 16px/1.3 "Baloo 2","Trebuchet MS",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button{font:inherit;font-weight:700;color:inherit;border:0;cursor:pointer;min-height:46px;border-radius:16px;touch-action:manipulation}
+button:focus-visible,canvas:focus-visible{outline:3px solid #4a1236;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#sky{position:fixed;inset:0;width:100%;height:100%}
+#app{position:relative;height:100%;max-width:560px;margin:auto;padding:8px 12px 10px;display:flex;flex-direction:column;gap:6px}
+#hud{display:flex;align-items:center;gap:14px}
+h1{font-size:23px;line-height:1;font-weight:800;margin:0;flex:1}
+#hud div{text-align:right;line-height:1.1;font-size:14px}
+#hud b{display:block;font-size:23px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+#say{margin:0;height:46px;display:grid;place-items:center;text-align:center;font-weight:700;font-size:17px;line-height:1.2;background:#fff6ec;border-radius:16px;padding:0 12px}
+#say.pop{animation:pop .4s}
+@keyframes pop{from{transform:scale(.92)}60%{transform:scale(1.03)}}
+#box{flex:1;min-height:0;display:grid;place-items:center;position:relative}
+canvas{display:block;touch-action:none;cursor:pointer}
+#row{display:flex;justify-content:space-between;align-items:center;gap:2px}
+#row img{width:8.6%;max-width:40px;filter:brightness(0) opacity(.22)}
+#row img.on{filter:none}
+#btns{display:flex;gap:8px}
+#btns button{flex:1;background:#fff6ec;box-shadow:0 3px 0 #b8446a;padding:0 6px;white-space:nowrap}
+#btns button:active{transform:translateY(2px);box-shadow:0 1px 0 #b8446a}
+#btns button:disabled{opacity:.5}
+#btns .act{background:#ffd23f}
+#end{position:fixed;inset:0;display:grid;place-items:center;background:#4a1236b8;padding:20px}
+#end[hidden]{display:none}
+#end div{background:#fff6ec;border-radius:28px;padding:22px 26px 26px;text-align:center;max-width:340px;width:100%}
+#end img{width:130px}
+#end h2{font-size:32px;line-height:1.05;margin:6px 0;font-weight:800}
+#end p{margin:0 0 16px;font-size:17px}
+#end button{background:#e0356f;color:#fff;width:100%;font-size:19px;min-height:54px}
+</style>
+<svg id="sky" viewBox="0 0 400 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#ff8fab"/><stop offset=".7" stop-color="#ffd9a0"/></linearGradient></defs>
+<rect x="-800" width="2000" height="800" fill="url(#g)"/><circle cx="300" cy="400" r="95" fill="#fff0b8"/>
+<path d="M-800 520Q-300 400 60 500T500 450T1200 520V800H-800Z" fill="#9ccf8a"/>
+<path d="M-800 610Q-200 500 160 590T620 550T1200 600V800H-800Z" fill="#5cab68"/>
+<path d="M-800 710Q-100 640 240 700T1200 680V800H-800Z" fill="#2f8053"/></svg>
+<main id="app">
+<header id="hud"><h1>Cvetna bašta</h1><div>Rekord<b id="best">0 €</b></div><div>Zarada<b id="score">0 €</b></div></header>
+<p id="say" aria-live="polite">Pusti cvet u žardinjeru. Dva ista se spajaju!</p>
+<div id="box"><canvas id="c" tabindex="0" aria-label="Žardinjera: strelicama biraš mesto, razmakom puštaš cvet"></canvas></div>
+<div id="row" aria-hidden="true"></div>
+<div id="btns"><button id="fly">Leptir (3)</button><button id="wind">Vetar (3)</button><button id="snd">Zvuk: da</button><button id="new">Nova</button></div>
+</main>
+<div id="end" hidden><div><img id="eimg" alt=""><h2 id="eh"></h2><p id="ep"></p><button id="eb"></button></div></div>
+<script>
+{
+const $=i=>document.getElementById(i),W=360,H=520,L=14,R=346,F=504,TOP=100,DY=48;
+// ime, poluprecnik, latice, sirina latice, boja, tamnija boja, slojevi, sredina
+const K=[
+['Pupoljak',15,5,.62,'#b9e36b','#7fb83a',1,'#f4ffd0'],
+['Ljubičica',20,5,.6,'#9b6bff','#6a35d6',1,'#ffe04d'],
+['Nezaboravak',26,5,.62,'#5bbcff','#2386dc',1,'#fff2a0'],
+['Bela rada',33,14,.24,'#ffffff','#d9dcf2',1,'#ffc928'],
+['Narcis',41,6,.52,'#ffe95e','#f0b81c',1,'#ff9b2e'],
+['Lepa Kata',50,8,.4,'#ff9ccb','#ea5a9d',1,'#ffd84d'],
+['Gerber',60,18,.2,'#ff8a3c','#e3541a',2,'#ffe2a0'],
+['Božur',71,9,.42,'#ff6fa5','#d42c72',3,'#ffd9e8'],
+['Dalija',83,16,.24,'#c878f5','#8431c4',3,'#ffe1fb'],
+['Ruža',96,7,.56,'#ff4a5c','#b5122f',4,'#ffc4c4'],
+['Suncokret',110,22,.19,'#ffd21f','#f09a00',2,'#8a4a1c']];
+const AF=['Novac mi dolazi lako i sa radošću.','Moj rad vredi i ljudi to rado plaćaju.','Svakog dana cvetam sve više.','Pravi klijenti me sami pronalaze.','Zaslužujem lep i miran život.','Moje ideje donose zaradu.','Sve što posadim, meni procveta.','Lako prodajem ono što volim da stvaram.','Uspeh mi stiže u pravo vreme.','Okružena sam lepotom i ljubavlju.','Nova godina mi donosi obilje.','Verujem sebi i svom daru.'];
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// crtanje cveta
+const sprite=k=>{const [,r,n,w,c1,c2,lay,mid]=K[k],S=Math.max(120,r*5),cv=document.createElement('canvas');cv.width=cv.height=S;
+ const x=cv.getContext('2d');x.translate(S/2,S/2);x.scale(S/2.04,S/2.04);
+ x.fillStyle='#2f8f4e';for(let i=0;i<6;i++){x.save();x.rotate(i*Math.PI/3+.3);x.beginPath();x.moveTo(0,-.2);x.quadraticCurveTo(.42,-.6,0,-1);x.quadraticCurveTo(-.42,-.6,0,-.2);x.fill();x.restore()}
+ for(let l=0;l<lay;l++){const q=1-l*(lay>2?.19:.22);
+  for(let i=0;i<n;i++){x.save();x.rotate((i+l*.5)*2*Math.PI/n);const g=x.createLinearGradient(0,-q,0,0);g.addColorStop(0,c1);g.addColorStop(1,c2);x.fillStyle=g;x.strokeStyle=c2;x.lineWidth=.022;
+   x.beginPath();x.moveTo(0,0);x.bezierCurveTo(w*q*1.05,-.35*q,w*q*.95,-.98*q,0,-.98*q);x.bezierCurveTo(-w*q*.95,-.98*q,-w*q*1.05,-.35*q,0,0);x.fill();x.stroke();
+   x.strokeStyle='#ffffff66';x.beginPath();x.moveTo(0,-.5*q);x.lineTo(0,-.84*q);x.stroke();x.restore()}}
+ const m=k==10?.5:.4;x.fillStyle=c2;x.beginPath();x.arc(0,.03,m+.03,0,7);x.fill();
+ const g=x.createRadialGradient(-.12,-.15,.03,0,0,m);g.addColorStop(0,k==10?'#b86f30':'#fff');g.addColorStop(.6,mid);g.addColorStop(1,mid);x.fillStyle=g;x.beginPath();x.arc(0,0,m,0,7);x.fill();
+ const e=k==10?'#fff3d0':'#4a1236';x.fillStyle=e;for(const s of[-1,1]){x.beginPath();x.ellipse(s*.15,-.04,.042,.06,0,0,7);x.fill()}
+ x.strokeStyle=e;x.lineWidth=.035;x.lineCap='round';x.beginPath();x.arc(0,.04,.09,.35,Math.PI-.35);x.stroke();
+ x.fillStyle='#ff5c8a88';for(const s of[-1,1]){x.beginPath();x.arc(s*.26,.08,.05,0,7);x.fill()}
+ return cv};
+const SP=K.map((_,i)=>sprite(i)),URLS=SP.map(s=>s.toDataURL());
+$('row').innerHTML=URLS.map(u=>`<img src="${u}" alt="">`).join('');
+const cv=$('c'),x=cv.getContext('2d');let sc=1;
+const fit=()=>{const b=$('box'),s=Math.min(b.clientWidth/W,b.clientHeight/H),d=Math.min(devicePixelRatio||1,2.5);cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.width=W*s*d;cv.height=H*s*d;sc=s*d};
+const ro=new ResizeObserver(fit);ro.observe($('box'));
+// stanje
+let B,score,best=0,fly,wind,cur,nxt,seen,won,over,aim=W/2,cool=0,mode=0,sound=true,parts=[],af=Math.floor(Math.random()*AF.length),sayT=0;
+try{best=+localStorage.cvBest||0}catch{}
+const rnd=()=>Math.floor(Math.random()**1.4*Math.min(5,Math.max(3,seen)));
+const fresh=()=>{B=[];score=0;fly=3;wind=3;seen=2;won=false;over=false;cur=0;nxt=rnd();mode=0;parts=[]};
+const state=()=>({B:B.map(b=>[b.k,b.x,b.y,b.a]),score,fly,wind,cur,nxt,seen,won,over});
+const save=()=>{try{localStorage.cvBest=best;localStorage.cvGame=JSON.stringify(state())}catch{}};
+const mk=(k,X,Y,g=1,a=0)=>({k,x:X,y:Y,px:X,py:Y,a,g,hi:0,age:0,r:K[k][1]*g});
+const load=s=>{fresh();if(s&&Array.isArray(s.B)&&!s.over){B=s.B.map(b=>mk(b[0],b[1],b[2],1,b[3]));({score,fly,wind,cur,nxt,seen,won}=s)}ui()};
+const eur=n=>n.toLocaleString('de-DE')+' €';
+const ui=()=>{$('score').textContent=eur(score);$('best').textContent=eur(best);$('fly').textContent=mode?'Izaberi cvet':`Leptir (${fly})`;$('fly').className=mode?'act':'';$('fly').disabled=!fly;$('wind').textContent=`Vetar (${wind})`;$('wind').disabled=!wind;[...$('row').children].forEach((e,i)=>e.className=i<=seen?'on':'')};
+const say=(t,hold=4500)=>{const e=$('say');e.textContent=t;e.className='';void e.offsetWidth;e.className='pop';sayT=performance.now()+hold};
+const affirm=()=>{if(performance.now()>sayT)say(AF[af++%AF.length],5500)};
+let ac;const ding=k=>{if(!sound)return;try{ac??=new(window.AudioContext||webkitAudioContext)();ac.resume();const f=392*2**([0,2,4,7,9,12,14,16,19,21,24][k]/12);[f,f*1.5].forEach((q,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.07;o.type='sine';o.frequency.value=q;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.55)})}catch{}};
+const burst=(X,Y,k,txt)=>{if(!calm)for(let i=0;i<12;i++){const a=Math.random()*7,v=1+Math.random()*2.5;parts.push({x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1,c:K[k][4],t:1,a})}parts.push({x:X,y:Y,vx:0,vy:-.7,txt,t:1.5})};
+const earn=(n,X,Y,k)=>{score+=n;if(score>best)best=score;burst(X,Y,k,'+'+n+' €');ui()};
+const show=(k,h,p,b)=>{$('eimg').src=URLS[k];$('eh').textContent=h;$('ep').textContent=p;$('eb').textContent=b;$('end').hidden=false};
+const merge=(a,b)=>{const k=a.k,X=(a.x+b.x)/2,Y=(a.y+b.y)/2;B=B.filter(o=>o!==a&&o!==b);ding(k);
+ if(k==10){earn(5000,X,Y,k);say('Dva suncokreta! Bašta puna zlata!');return}
+ const n=k+1;B.push(mk(n,X,Y,K[k][1]/K[n][1],a.a));earn(n*(n+1)*5,X,Y,n);
+ if(n>seen){seen=n;ui();say('Novi cvet: '+K[n][0]+'!',3000)}else if(n>2)affirm();
+ if(n==10&&!won){won=true;show(10,'Suncokret je procvetao!','Uzgajila si najveći cvet u bašti. Zarada: '+eur(score),'Nastavi da sadiš')}
+ save()};
+// fizika
+const step=()=>{for(const b of B){b.age++;if(b.g<1)b.g=Math.min(1,b.g+.035);b.r=K[b.k][1]*b.g;let vx=(b.x-b.px)*.985,vy=(b.y-b.py)*.985;const v=Math.hypot(vx,vy);if(v>7){vx*=7/v;vy*=7/v}b.px=b.x;b.py=b.y;b.x+=vx;b.y+=vy+.075}
+ let hit=null;
+ for(let it=0;it<6;it++){for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=B[i],b=B[j],dx=b.x-a.x,dy=b.y-a.y,s=a.r+b.r,d2=dx*dx+dy*dy;if(d2>(s+1)*(s+1))continue;if(a.k===b.k&&!hit){hit=[a,b]}
+   const d=Math.sqrt(d2)||.01,o=s-d;if(o<=0)continue;const ma=a.r*a.r,mb=b.r*b.r,q=o*.5/d/(ma+mb),ux=dx*q,uy=dy*q;a.x-=ux*mb;a.y-=uy*mb;b.x+=ux*ma;b.y+=uy*ma;
+   a.px-=ux*mb*.75;a.py-=uy*mb*.75;b.px+=ux*ma*.75;b.py+=uy*ma*.75}
+  for(const b of B){if(b.x<L+b.r){b.x=L+b.r;b.px=b.x}if(b.x>R-b.r){b.x=R-b.r;b.px=b.x}if(b.y>F-b.r){b.y=F-b.r;b.py=b.y+(b.y-b.py)*.1;b.px+=(b.x-b.px)*.03}}}
+ for(const b of B)b.a+=(b.x-b.px)/b.r;
+ if(hit)merge(...hit)};
+const tick=()=>{if(over||!$('end').hidden)return;for(let i=0;i<2;i++)step();if(cool>0)cool--;
+ for(const b of B){b.hi=b.age>150&&b.y-b.r<TOP?b.hi+1:0;if(b.hi>200){over=true;save();show(Math.max(...B.map(o=>o.k)),score>=best&&score?'Novi rekord!':'Bašta je puna!','Ubrala si '+eur(score)+'. '+AF[af++%AF.length],'Zasadi ponovo');break}}};
+const flower=(k,X,Y,r,a)=>{x.save();x.translate(X,Y);x.rotate(a);x.drawImage(SP[k],-r*1.03,-r*1.03,r*2.06,r*2.06);x.restore()};
+const draw=()=>{x.setTransform(sc,0,0,sc,0,0);x.clearRect(0,0,W,H);
+ x.fillStyle='#fff6ecd9';x.fillRect(8,TOP-6,W-16,F-TOP+8);x.fillStyle='#8a4a2b14';for(let i=1;i<6;i++)x.fillRect(8+i*57,TOP-6,2,F-TOP+8);
+ const warn=B.some(b=>b.hi>30);x.strokeStyle=warn?'#e0356f':'#b8446a77';x.lineWidth=warn?4:2;x.setLineDash([8,8]);x.beginPath();x.moveTo(L,TOP);x.lineTo(R,TOP);x.stroke();x.setLineDash([]);
+ for(const b of B){x.fillStyle='#4a12361f';x.beginPath();x.arc(b.x+2,b.y+4,b.r,0,7);x.fill();flower(b.k,b.x,b.y,b.r,b.a);if(mode){x.strokeStyle='#e0356f';x.lineWidth=2.5;x.beginPath();x.arc(b.x,b.y,b.r,0,7);x.stroke()}}
+ x.fillStyle='#b5653a';x.fillRect(2,TOP-14,12,H-TOP+14);x.fillRect(R,TOP-14,12,H-TOP+14);x.fillRect(2,F,W-4,16);x.fillStyle='#d98a55';x.fillRect(2,TOP-14,4,H-TOP+14);x.fillRect(R,TOP-14,4,H-TOP+14);x.fillRect(2,F,W-4,4);
+ if(!over&&!mode){const r=K[cur][1],X=Math.max(L+r,Math.min(R-r,aim));x.globalAlpha=cool?.45:1;x.fillStyle='#ffffff99';for(let y=DY+r+10;y<F-6;y+=16)x.fillRect(X-1.5,y,3,7);flower(cur,X,DY,r,0);x.globalAlpha=1}
+ const nx=aim>W*.6?34:W-34;x.fillStyle='#fff6ec';x.beginPath();x.roundRect(nx-32,2,64,66,14);x.fill();x.fillStyle='#4a1236';x.font='700 14px "Baloo 2",sans-serif';x.textAlign='center';x.fillText('Sledeći',nx,17);flower(nxt,nx,43,Math.min(21,K[nxt][1]),0);
+ for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.t-=.022;x.globalAlpha=Math.max(0,Math.min(1,p.t));if(p.txt){x.font='800 23px "Baloo 2",sans-serif';x.lineWidth=5;x.lineJoin='round';x.strokeStyle='#fff';const tx=Math.max(50,Math.min(W-50,p.x));x.strokeText(p.txt,tx,p.y);x.fillStyle='#b5124f';x.fillText(p.txt,tx,p.y)}else{p.vy+=.06;x.fillStyle=p.c;x.beginPath();x.ellipse(p.x,p.y,6,3.5,p.a+p.t*4,0,7);x.fill()}}
+ x.globalAlpha=1;parts=parts.filter(p=>p.t>0)};
+let last=0,acc=0;const loop=t=>{acc=Math.min(60,acc+t-last);last=t;let d=0;while(acc>=16.6){tick();acc-=16.6;d=1}if(d)draw();requestAnimationFrame(loop)};
+// komande
+const drop=()=>{if(over||cool||mode||!$('end').hidden)return;const r=K[cur][1];B.push(mk(cur,Math.max(L+r,Math.min(R-r,aim))+Math.random()*.4-.2,DY));cur=nxt;nxt=rnd();cool=32;save()};
+const at=e=>{const b=cv.getBoundingClientRect();return[(e.clientX-b.left)/b.width*W,(e.clientY-b.top)/b.height*H]};
+let down=false;
+cv.addEventListener('pointerdown',e=>{down=true;aim=at(e)[0];try{cv.setPointerCapture(e.pointerId)}catch{}});
+cv.addEventListener('pointermove',e=>{aim=at(e)[0]});
+cv.addEventListener('pointercancel',()=>{down=false});
+cv.addEventListener('pointerup',e=>{if(!down)return;down=false;const[X,Y]=at(e);aim=X;if(!mode)return drop();
+ const b=B.find(b=>Math.hypot(b.x-X,b.y-Y)<b.r+4);mode=0;if(b){B=B.filter(o=>o!==b);fly--;ding(b.k);earn((b.k+1)*10,b.x,b.y,b.k);save()}ui()});
+cv.addEventListener('keydown',e=>{if(e.key=='ArrowLeft')aim=Math.max(L,aim-14);else if(e.key=='ArrowRight')aim=Math.min(R,aim+14);else if(e.key==' '||e.key=='Enter')drop();else return;e.preventDefault()});
+$('fly').onclick=()=>{if(!B.length)return;mode=mode?0:1;if(mode)say('Dodirni cvet koji leptir da odnese.',3000);ui()};
+$('wind').onclick=()=>{if(!B.length||!wind)return;wind--;for(const b of B){b.px=b.x-(Math.random()-.5)*11;b.py=b.y+2+Math.random()*4;b.hi=0;b.age=0}say('Vetar je promešao baštu!',2500);ui();save()};
+$('snd').onclick=()=>{sound=!sound;$('snd').textContent='Zvuk: '+(sound?'da':'ne')};
+let sure=0;$('new').onclick=()=>{if(!sure&&B.length){sure=1;$('new').textContent='Sigurno?';setTimeout(()=>{sure=0;$('new').textContent='Nova'},2500);return}sure=0;$('new').textContent='Nova';fresh();ui();save();say('Nova bašta, nova sreća!',3000)};
+$('eb').onclick=()=>{$('end').hidden=true;if(over){fresh();ui();save();say('Nova bašta, nova sreća!',3000)}};
+let sv=null;try{sv=JSON.parse(localStorage.cvGame||'null')}catch{}
+load(sv);fit();const hot=window.claude?.hot;hot?.snapshot?.(()=>state());if(hot?.ready)hot.ready(d=>{if(d?.B)load(d)});
+requestAnimationFrame(loop);
+}
+</script></body></html>
